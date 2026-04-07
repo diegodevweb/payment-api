@@ -8,6 +8,6 @@ export class PaymentsController {
 
   @Post('intent')
   createIntent(@Body() body: CreatePaymentIntentDto) {
-    return this.paymentsService.createPaymentIntent(body.amount);
+    return this.paymentsService.createPaymentIntent(body.orderId, body.amount);
   }
 }

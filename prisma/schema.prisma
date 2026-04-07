@@ -17,5 +17,6 @@ model Order {
   customerEmail String
   amount        Float
   status        String   @default("created")
+  paymentID     String?
   createdAt     DateTime @default(now())
 }

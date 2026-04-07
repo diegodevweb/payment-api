@@ -1,41 +1,30 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateOrderDto } from './dto/create-order.dto';
-
-type OrderStatus = 'created' | 'pending_payment' | 'paid' | 'failed';
-
-export interface Order {
-  id: number;
-  customerName: string;
-  customerEmail: string;
-  amount: number;
-  status: OrderStatus;
-  createdAt: Date;
-}
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class OrdersService {
-  private orders: Order[] = [];
-  private currentId = 1;
+ constructor(private prisma: PrismaService) {}
 
-  create(createOrderDto: CreateOrderDto): Order {
-    const order: Order = {
-      id: this.currentId++,
-      customerName: createOrderDto.customerName,
-      customerEmail: createOrderDto.customerEmail,
-      amount: createOrderDto.amount,
-      status: 'created',
-      createdAt: new Date(),
-    };
-    this.orders.push(order);
-    return order;
+  create(createOrderDto: CreateOrderDto) {
+    return this.prisma.order.create({
+      data: {
+        customerName: createOrderDto.customerName,
+        customerEmail: createOrderDto.customerEmail,
+        amount: createOrderDto.amount,
+        status: 'created',
+      },
+    });
   }
 
-  findAll(): Order[] {
-    return this.orders;
+  async findAll() {
+    return this.prisma.order.findMany();
   }
 
-  findOne(id: number): Order {
-    const order = this.orders.find(o => o.id === id);
+  async findOne(id: number) {
+    const order = await this.prisma.order.findUnique({
+      where: { id },
+    });
     if (!order) throw new NotFoundException(`Order #${id} not found`);
     return order;
   }
