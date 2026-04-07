@@ -1,98 +1,398 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Payment API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Payment API built with NestJS, Prisma, PostgreSQL and Stripe.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+This project implements a simple order and payment flow:
 
-## Description
+- create an order in the database
+- generate a Stripe `PaymentIntent` linked to that order
+- confirm the payment
+- receive Stripe webhook events
+- update the order status
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Stack
 
-## Project setup
+- NestJS
+- Prisma ORM
+- PostgreSQL
+- Stripe
+- TypeScript
 
-```bash
-$ npm install
+## Purpose
+
+This project was created to study:
+
+- API development with NestJS
+- database access with Prisma
+- payment gateway integration
+- asynchronous flows with webhooks
+- modular organization with modules, controllers, services, and DTOs
+
+## Project structure
+
+```text
+src/
+  orders/
+    dto/
+    orders.controller.ts
+    orders.service.ts
+    orders.module.ts
+  payments/
+    dto/
+    payments.controller.ts
+    payments.service.ts
+    payments.module.ts
+  prisma/
+    prisma.service.ts
+    prisma.module.ts
+  app.module.ts
+  main.ts
+
+prisma/
+  schema.prisma
+  migrations/
 ```
 
-## Compile and run the project
+## Main modules
 
-```bash
-# development
-$ npm run start
+### Orders
 
-# watch mode
-$ npm run start:dev
+Responsible for:
 
-# production mode
-$ npm run start:prod
+- creating orders
+- listing orders
+- fetching an order by id
+
+Each order contains:
+
+- customer name
+- customer email
+- amount in cents
+- status
+- Stripe payment identifier
+
+### Payments
+
+Responsible for:
+
+- creating `PaymentIntent`s
+- confirming payments
+- receiving Stripe webhooks
+
+### Prisma
+
+Responsible for exposing the `PrismaClient` for database access.
+
+## Current flow rules
+
+### Order
+
+The order is created first in the database with the status:
+
+```text
+created
 ```
 
-## Run tests
+### PaymentIntent
 
-```bash
-# unit tests
-$ npm run test
+After that, the API creates a Stripe `PaymentIntent` using:
 
-# e2e tests
-$ npm run test:e2e
+- the order `amount`
+- fixed currency `brl`
 
-# test coverage
-$ npm run test:cov
+When the intent is created, the order is updated to:
+
+```text
+pending_payment
 ```
 
-## Deployment
+and receives the Stripe `paymentID`.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+### Confirmation
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+The payment can be confirmed through an API endpoint.
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+When Stripe completes the payment successfully, the webhook updates the order to:
+
+```text
+paid
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+If the payment fails, the webhook updates it to:
 
-## Resources
+```text
+failed
+```
 
-Check out a few resources that may come in handy when working with NestJS:
+## Possible order statuses
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+- `created`
+- `pending_payment`
+- `paid`
+- `failed`
 
-## Support
+## Monetary values
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+The project works with amounts in cents.
 
-## Stay in touch
+Examples:
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+- `9900` = BRL 99.00
+- `15000` = BRL 150.00
 
-## License
+This avoids inconsistencies in calculations and keeps the amount aligned with Stripe's expected format.
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+## Environment variables
+
+Create a `.env` file in the project root:
+
+```env
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/payment_api"
+STRIPE_API_KEY="sk_test_..."
+STRIPE_WEBHOOK_SECRET="whsec_..."
+PORT=3000
+```
+
+## Installation
+
+```bash
+npm install
+```
+
+## Important dependencies
+
+In addition to the main dependencies, this project uses:
+
+- `@prisma/client`
+- `@prisma/adapter-pg`
+- `pg`
+- `stripe`
+- `class-validator`
+- `class-transformer`
+
+## Database
+
+Start PostgreSQL locally and then run the migrations:
+
+```bash
+npx prisma migrate dev
+```
+
+If you want to inspect the data:
+
+```bash
+npx prisma studio
+```
+
+## Running the project
+
+Normal mode:
+
+```bash
+npm run start
+```
+
+Development mode:
+
+```bash
+npm run start:dev
+```
+
+Build:
+
+```bash
+npm run build
+```
+
+## Endpoints
+
+### Create order
+
+`POST /orders`
+
+Body:
+
+```json
+{
+  "customerName": "Order Test",
+  "customerEmail": "ordertest@test.com",
+  "amount": 15000
+}
+```
+
+Expected response:
+
+```json
+{
+  "id": 1,
+  "customerName": "Order Test",
+  "customerEmail": "ordertest@test.com",
+  "amount": 15000,
+  "status": "created",
+  "paymentID": null,
+  "createdAt": "2026-04-07T16:31:47.611Z"
+}
+```
+
+### List orders
+
+`GET /orders`
+
+### Get order by id
+
+`GET /orders/:id`
+
+### Create PaymentIntent
+
+`POST /payments/intent`
+
+Body:
+
+```json
+{
+  "orderId": 1
+}
+```
+
+Expected response:
+
+```json
+{
+  "paymentId": "pi_xxx",
+  "status": "requires_payment_method",
+  "amount": 15000,
+  "currency": "brl"
+}
+```
+
+### Confirm payment
+
+`POST /payments/:id/confirm`
+
+Example:
+
+```text
+POST /payments/pi_xxx/confirm
+```
+
+Expected success response:
+
+```json
+{
+  "paymentId": "pi_xxx",
+  "status": "succeeded",
+  "amount": 15000,
+  "currency": "brl"
+}
+```
+
+If the payment has already been confirmed before, the API may return:
+
+```json
+{
+  "statusCode": 409,
+  "message": "Payment already completed",
+  "error": "Conflict"
+}
+```
+
+### Webhook
+
+`POST /payments/webhook`
+
+This endpoint receives events sent by Stripe.
+
+Currently handled events:
+
+- `payment_intent.succeeded`
+- `payment_intent.payment_failed`
+
+## Testing with Postman
+
+### 1. Create an order
+
+Make a request:
+
+```http
+POST http://localhost:3000/orders
+Content-Type: application/json
+```
+
+Body:
+
+```json
+{
+  "customerName": "Order Test",
+  "customerEmail": "ordertest@test.com",
+  "amount": 15000
+}
+```
+
+### 2. Create a payment intent
+
+```http
+POST http://localhost:3000/payments/intent
+Content-Type: application/json
+```
+
+Body:
+
+```json
+{
+  "orderId": 1
+}
+```
+
+### 3. Confirm the payment
+
+```http
+POST http://localhost:3000/payments/pi_xxx/confirm
+```
+
+No body is required if the endpoint uses a fixed test payment method in the backend.
+
+## Testing webhook with Stripe CLI
+
+Login:
+
+```bash
+stripe login
+```
+
+Listen for events and forward them to the local API:
+
+```bash
+stripe listen --forward-to localhost:3000/payments/webhook
+```
+
+When the listener starts, Stripe CLI provides a `webhook signing secret`.
+That value must be configured in:
+
+```env
+STRIPE_WEBHOOK_SECRET="whsec_..."
+```
+
+## Flow summary
+
+1. the order is created in the database
+2. the `PaymentIntent` is created in Stripe
+3. the order receives `paymentID` and changes to `pending_payment`
+4. the payment is confirmed
+5. Stripe sends a webhook
+6. the order changes to `paid` or `failed`
+
+## Future improvements
+
+- remove hardcoded test payment method
+- return `client_secret` for a real frontend integration
+- create a dedicated table for payment attempts
+- improve naming consistency between `paymentId` and `paymentID`
+- add automated tests for orders, payments, and webhook
+- improve Stripe error handling coverage
+
+## Notes
+
+- this API uses Stripe test mode
+- amounts are sent in cents
+- the webhook is an essential part of the flow because it finalizes the order status
+

@@ -118,9 +118,7 @@ export class PaymentsService {
       };
     } catch (error) {
       if (
-        error &&
-        typeof error === 'object' &&
-        'code' in error &&
+        error instanceof Stripe.errors.StripeError &&
         error.code === 'payment_intent_unexpected_state'
       ) {
         throw new ConflictException('Payment already completed');
