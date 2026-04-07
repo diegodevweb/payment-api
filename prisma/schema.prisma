@@ -15,7 +15,7 @@ model Order {
   id            Int      @id @default(autoincrement())
   customerName  String
   customerEmail String
-  amount        Float
+  amount        Int
   status        String   @default("created")
   paymentID     String?
   createdAt     DateTime @default(now())
